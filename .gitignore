@@ -14,3 +14,7 @@ backend/data/house_layout.json
 backend/data/devices_registry.json
 *.pem
 *.env
+.env.local
+.neon
+.neon
+.env.local

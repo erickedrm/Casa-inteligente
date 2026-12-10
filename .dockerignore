@@ -7,3 +7,5 @@ backend/data/*.db
 frontend/node_modules
 frontend/dist
 .git
+.env.local
+.neon

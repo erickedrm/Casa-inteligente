@@ -8,6 +8,10 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent.parent.parent / ".env.local")
+
 from fastapi import (
     Depends,
     FastAPI,
