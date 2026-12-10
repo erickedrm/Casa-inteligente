@@ -1,0 +1,488 @@
+{
+  "version": 2,
+  "houseName": "Mi Casa 3D",
+  "floors": [
+    {
+      "id": "floor-1",
+      "name": "Planta 1",
+      "levelIndex": 0,
+      "wallHeight": 3.8,
+      "zones": [
+        {
+          "id": "zone-room-cuarto-principal",
+          "name": "Mi Cuarto",
+          "category": "bedroom",
+          "floorColor": "#ffffff",
+          "showLabel": true,
+          "rects": [
+            {
+              "id": "rect-room-cuarto-principal-1",
+              "x": 0.0,
+              "z": 0.0,
+              "width": 5.5,
+              "depth": 3.7
+            },
+            {
+              "id": "rect-jh07cq",
+              "x": -3.67,
+              "z": 0.1,
+              "width": 1.85,
+              "depth": 1.0
+            }
+          ]
+        },
+        {
+          "id": "zone-5lyunz",
+          "name": "Clóset / Vestidor",
+          "category": "closet",
+          "floorColor": "#fffcfa",
+          "showLabel": true,
+          "rects": [
+            {
+              "id": "rect-4yhe13",
+              "x": -3.67,
+              "z": 1.7,
+              "width": 1.85,
+              "depth": 2.2
+            }
+          ]
+        },
+        {
+          "id": "zone-b56gj5",
+          "name": "Baño",
+          "category": "bathroom",
+          "floorColor": "#ffffff",
+          "showLabel": true,
+          "rects": [
+            {
+              "id": "rect-jglfy9",
+              "x": -3.67,
+              "z": -1.13,
+              "width": 1.85,
+              "depth": 1.45
+            }
+          ]
+        }
+      ],
+      "walls": [
+        {
+          "id": "aw-v--4.59_-1.85_-4.59_2.8",
+          "x1": -4.59,
+          "z1": -1.85,
+          "x2": -4.59,
+          "z2": 2.8,
+          "thickness": 0.12,
+          "color": "#d3e4f8",
+          "isExterior": true,
+          "auto": true
+        },
+        {
+          "id": "aw-v--2.75_-1.85_-2.75_-0.4",
+          "x1": -2.75,
+          "z1": -1.85,
+          "x2": -2.8,
+          "z2": -0.1,
+          "thickness": 0.12,
+          "color": "#d3e4f8",
+          "isExterior": false,
+          "auto": true
+        },
+        {
+          "id": "aw-v--2.75_0.6_-2.75_1.85",
+          "x1": -2.8,
+          "z1": 0.9,
+          "x2": -2.75,
+          "z2": 1.85,
+          "thickness": 0.12,
+          "color": "#d3e4f8",
+          "isExterior": false,
+          "auto": true
+        },
+        {
+          "id": "aw-v--2.75_1.85_-2.75_2.8",
+          "x1": -2.75,
+          "z1": 1.85,
+          "x2": -2.75,
+          "z2": 2.8,
+          "thickness": 0.12,
+          "color": "#d3e4f8",
+          "isExterior": true,
+          "auto": true
+        },
+        {
+          "id": "aw-v-2.75_-1.85_2.75_1.85",
+          "x1": 2.75,
+          "z1": -1.85,
+          "x2": 2.75,
+          "z2": 1.85,
+          "thickness": 0.12,
+          "color": "#d3e4f8",
+          "isExterior": true,
+          "auto": true
+        },
+        {
+          "id": "aw-h--4.59_-1.85_2.75_-1.85",
+          "x1": -4.59,
+          "z1": -1.85,
+          "x2": 2.75,
+          "z2": -1.85,
+          "thickness": 0.12,
+          "color": "#d3e4f8",
+          "isExterior": true,
+          "auto": true
+        },
+        {
+          "id": "aw-h--4.59_-0.4_-2.75_-0.4",
+          "x1": -4.6,
+          "z1": -0.1,
+          "x2": -2.8,
+          "z2": -0.1,
+          "thickness": 0.12,
+          "color": "#d3e4f8",
+          "isExterior": false,
+          "auto": true
+        },
+        {
+          "id": "aw-h--4.59_0.6_-2.75_0.6",
+          "x1": -4.6,
+          "z1": 0.9,
+          "x2": -2.8,
+          "z2": 0.9,
+          "thickness": 0.12,
+          "color": "#d3e4f8",
+          "isExterior": false,
+          "auto": true
+        },
+        {
+          "id": "aw-h--2.75_1.85_2.75_1.85",
+          "x1": -2.75,
+          "z1": 1.85,
+          "x2": 2.75,
+          "z2": 1.85,
+          "thickness": 0.12,
+          "color": "#d3e4f8",
+          "isExterior": true,
+          "auto": true
+        },
+        {
+          "id": "aw-h--4.59_2.8_-2.75_2.8",
+          "x1": -4.59,
+          "z1": 2.8,
+          "x2": -2.75,
+          "z2": 2.8,
+          "thickness": 0.12,
+          "color": "#d3e4f8",
+          "isExterior": true,
+          "auto": true
+        }
+      ],
+      "openings": [
+        {
+          "id": "open-furn-puerta",
+          "wallId": "aw-h--2.75_1.85_2.75_1.85",
+          "kind": "door",
+          "offset": 0.95,
+          "width": 0.9,
+          "flipDoor": false
+        },
+        {
+          "id": "open-kc30qn",
+          "wallId": "aw-h--4.59_-0.4_-2.75_-0.4",
+          "kind": "door",
+          "offset": 1.41,
+          "width": 0.9,
+          "flipDoor": false
+        },
+        {
+          "id": "open-61yhyy",
+          "wallId": "aw-h--4.59_0.6_-2.75_0.6",
+          "kind": "door",
+          "offset": 1.37,
+          "width": 0.9,
+          "flipDoor": false
+        },
+        {
+          "id": "open-8rwj1n",
+          "wallId": "aw-h--4.59_-1.85_2.75_-1.85",
+          "kind": "window",
+          "offset": 5.9,
+          "width": 1.2,
+          "flipDoor": false
+        },
+        {
+          "id": "open-cxeiaz",
+          "wallId": "aw-h--4.59_-1.85_2.75_-1.85",
+          "kind": "window",
+          "offset": 2.95,
+          "width": 1.2,
+          "flipDoor": false
+        },
+        {
+          "id": "open-7ls791",
+          "wallId": "aw-v-2.75_-1.85_2.75_1.85",
+          "kind": "window",
+          "offset": 1.28,
+          "width": 1.2,
+          "flipDoor": false
+        }
+      ],
+      "furniture": [
+        {
+          "id": "furn-cama",
+          "catalogType": "bed",
+          "label": "Cama",
+          "position": [
+            1.2,
+            0.0,
+            -0.5
+          ],
+          "rotationY": 0.0,
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "color": "#3b82f6",
+          "customGlb": null
+        },
+        {
+          "id": "furn-buro",
+          "catalogType": "nightstand",
+          "label": "Buró",
+          "position": [
+            -0.9,
+            0.0,
+            -1.4
+          ],
+          "rotationY": 0.0,
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "color": "#5c3d28",
+          "customGlb": null
+        },
+        {
+          "id": "furn-escritorio",
+          "catalogType": "desk",
+          "label": "Escritorio",
+          "position": [
+            -1.8,
+            0.0,
+            -1.4
+          ],
+          "rotationY": 0.0,
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "color": "#475569",
+          "customGlb": null
+        },
+        {
+          "id": "furn-mueble-tv",
+          "catalogType": "tv_stand",
+          "label": "Mueble TV",
+          "position": [
+            1.4,
+            0.0,
+            1.5
+          ],
+          "rotationY": 3.14159,
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "color": "#334155",
+          "customGlb": null
+        },
+        {
+          "id": "furn-8yne4y",
+          "catalogType": "shower",
+          "label": "Regadera",
+          "position": [
+            -4.0,
+            0.0,
+            -0.5
+          ],
+          "rotationY": 0.0,
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "color": "#bae6fd",
+          "customGlb": null
+        },
+        {
+          "id": "furn-981eb9",
+          "catalogType": "sink_vanity",
+          "label": "Lavabo",
+          "position": [
+            -4.2,
+            0.0,
+            0.4
+          ],
+          "rotationY": 1.5708,
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "color": "#64748b",
+          "customGlb": null
+        },
+        {
+          "id": "furn-36ob0o",
+          "catalogType": "toilet",
+          "label": "Inodoro (WC)",
+          "position": [
+            -3.2,
+            0.0,
+            -1.4
+          ],
+          "rotationY": 0.0,
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "color": "#f8fafc",
+          "customGlb": null
+        },
+        {
+          "id": "furn-b1cfwk",
+          "catalogType": "closet_rack",
+          "label": "Vestidor",
+          "position": [
+            -4.3,
+            0.0,
+            1.5
+          ],
+          "rotationY": 1.5708,
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "color": "#78716c",
+          "customGlb": null
+        },
+        {
+          "id": "furn-35kktz",
+          "catalogType": "wardrobe",
+          "label": "Clóset",
+          "position": [
+            -3.7,
+            0.0,
+            2.5
+          ],
+          "rotationY": 3.1416,
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "color": "#64748b",
+          "customGlb": null
+        },
+        {
+          "id": "furn-i13htv",
+          "catalogType": "closet_rack",
+          "label": "Vestidor",
+          "position": [
+            -3.0,
+            0.0,
+            1.6
+          ],
+          "rotationY": 4.7124,
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "color": "#78716c",
+          "customGlb": null
+        }
+      ],
+      "deviceNodes": [
+        {
+          "id": "node-foco-cuarto",
+          "deviceId": "cync-bulb-1",
+          "meshType": "ceiling_light",
+          "position": [
+            0.0,
+            1.7,
+            0.0
+          ],
+          "rotationY": 0.0,
+          "customGlb": null
+        },
+        {
+          "id": "node-tv-tcl",
+          "deviceId": "tcl-google-tv-1",
+          "meshType": "smart_tv",
+          "position": [
+            1.4,
+            0.98,
+            1.7
+          ],
+          "rotationY": 3.14159,
+          "customGlb": null
+        },
+        {
+          "id": "node-x6poln",
+          "deviceId": "speaker-qpj9pq",
+          "meshType": "smart_speaker",
+          "position": [
+            -0.9,
+            0.6,
+            -1.4
+          ],
+          "rotationY": 0.0,
+          "customGlb": null
+        },
+        {
+          "id": "node-q8hwa1",
+          "deviceId": "light-8xyk5w",
+          "meshType": "ceiling_light",
+          "position": [
+            -3.7,
+            1.95,
+            1.4
+          ],
+          "rotationY": 0.0,
+          "customGlb": null
+        },
+        {
+          "id": "node-nrjlvz",
+          "deviceId": "light-u2kvb9",
+          "meshType": "ceiling_light",
+          "position": [
+            -3.6,
+            2.15,
+            -0.9
+          ],
+          "rotationY": 0.0,
+          "customGlb": null
+        },
+        {
+          "id": "node-hpqywc",
+          "deviceId": "light-9cwzig",
+          "meshType": "ceiling_light",
+          "position": [
+            -4.4,
+            1.75,
+            0.4
+          ],
+          "rotationY": 4.7124,
+          "customGlb": null
+        }
+      ],
+      "customGlb": null
+    }
+  ]
+}
