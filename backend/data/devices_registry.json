@@ -1,0 +1,44 @@
+[
+  {
+    "device_id": "cync-bulb-1",
+    "name": "Foco GE Cync",
+    "kind": "light",
+    "brand": "GE Cync"
+  },
+  {
+    "device_id": "tcl-google-tv-1",
+    "name": "TV TCL Google TV",
+    "kind": "tv",
+    "brand": "TCL Google TV"
+  },
+  {
+    "device_id": "alexa-echo-1",
+    "name": "Alexa Cuarto",
+    "kind": "speaker",
+    "brand": "Amazon Alexa"
+  },
+  {
+    "device_id": "speaker-qpj9pq",
+    "name": "Alexa Mi Cuarto",
+    "kind": "speaker",
+    "brand": "Amazon Alexa"
+  },
+  {
+    "device_id": "light-8xyk5w",
+    "name": "Foco Planta 1",
+    "kind": "light",
+    "brand": "GE Cync"
+  },
+  {
+    "device_id": "light-u2kvb9",
+    "name": "Foco Planta 1",
+    "kind": "light",
+    "brand": "GE Cync"
+  },
+  {
+    "device_id": "light-9cwzig",
+    "name": "Foco Planta 1",
+    "kind": "light",
+    "brand": "GE Cync"
+  }
+]
