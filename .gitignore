@@ -1,0 +1,16 @@
+# Entornos y dependencias
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+dist/
+
+# Base de datos local, planos personales y credenciales de dispositivos
+backend/data/secrets/
+backend/data/models/
+backend/data/*.db
+backend/data/house_layout.json
+backend/data/devices_registry.json
+*.pem
+*.env
