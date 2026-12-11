@@ -152,6 +152,7 @@ export interface SpeakerDeviceState extends BaseDeviceState {
   last_routine: string;
   available_routines: string[];
   has_tts_webhook: boolean;
+  webhook_preview?: string;
 }
 
 export type AnyDeviceState =

@@ -206,7 +206,12 @@ class UserWorkspace:
                 )
                 for entry in entries:
                     dev_id = entry["device_id"]
-                    if dev_id in referenced_ids or dev_id in DEFAULT_DEVICE_IDS:
+                    keep = (
+                        (dev_id in referenced_ids)
+                        if referenced_ids
+                        else (dev_id in DEFAULT_DEVICE_IDS)
+                    )
+                    if keep:
                         if (
                             entry["kind"] == "light"
                             and donor_cync_sec
