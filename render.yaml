@@ -3,6 +3,7 @@ services:
     name: casa-3d
     runtime: docker
     plan: free
+    healthCheckPath: /api/health
     envVars:
       - key: CLOUD_MODE
         value: "true"

@@ -32,6 +32,7 @@ import {
 } from "../utils/apiClient";
 
 const MAX_HISTORY = 40;
+let layoutDebounceTimer: number | undefined;
 
 export interface AuthUser {
   id: string;
@@ -118,8 +119,14 @@ interface HouseStore {
     action: string,
     payload?: Record<string, unknown>
   ) => Promise<void>;
+  optimisticPatchDevice: (
+    deviceId: string,
+    patch: Partial<AnyDeviceState>
+  ) => void;
+  renameDevice: (deviceId: string, name: string) => Promise<void>;
 
   commitLayout: (nextLayout: HouseLayout, pushHistory?: boolean) => Promise<void>;
+  commitLayoutDebounced: (nextLayout: HouseLayout, delayMs?: number) => void;
   previewLayout: (nextLayout: HouseLayout) => void;
   pushUndoSnapshot: () => void;
   undo: () => Promise<void>;
@@ -251,14 +258,23 @@ export const useHouseStore = create<HouseStore>((set, get) => ({
   savingLayout: false,
   isDragging3D: false,
 
-  setMode: (mode) =>
+  setMode: (mode) => {
+    if (layoutDebounceTimer !== undefined) {
+      window.clearTimeout(layoutDebounceTimer);
+      layoutDebounceTimer = undefined;
+      const latest = get().layout;
+      if (latest) {
+        void get().commitLayout(latest, false);
+      }
+    }
     set({
       mode,
       editorViewMode: mode === "build" ? "split" : get().editorViewMode,
       isDragging3D: false,
       activeDeviceModalId: mode === "build" ? null : get().activeDeviceModalId,
       selectedEntity: mode === "control" ? null : get().selectedEntity,
-    }),
+    });
+  },
 
   setEditorViewMode: (editorViewMode) => set({ editorViewMode }),
   setBuilderTool: (builderTool) => set({ builderTool }),
@@ -385,6 +401,14 @@ export const useHouseStore = create<HouseStore>((set, get) => ({
     let closed = false;
     let ws: WebSocket | null = null;
     let retryTimer: number | undefined;
+    let pingTimer: number | undefined;
+
+    const clearPing = () => {
+      if (pingTimer !== undefined) {
+        window.clearInterval(pingTimer);
+        pingTimer = undefined;
+      }
+    };
 
     const connect = () => {
       if (closed) return;
@@ -392,7 +416,16 @@ export const useHouseStore = create<HouseStore>((set, get) => ({
       if (!token) return;
       const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
       ws = new WebSocket(`${proto}//${window.location.host}/ws?token=${encodeURIComponent(token)}`);
-      ws.onopen = () => set({ wsConnected: true });
+      ws.onopen = () => {
+        set({ wsConnected: true });
+        clearPing();
+        // Keep WebSocket alive through cloud reverse proxies (e.g. Render 60s idle timeout)
+        pingTimer = window.setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "ping" }));
+          }
+        }, 25000);
+      };
       ws.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
@@ -411,10 +444,23 @@ export const useHouseStore = create<HouseStore>((set, get) => ({
             set((state) => ({
               devices: { ...state.devices, [msg.device.id]: msg.device },
             }));
+          } else if (msg.type === "device_removed" && msg.device_id) {
+            set((state) => {
+              const nextDevs = { ...state.devices };
+              delete nextDevs[msg.device_id];
+              return {
+                devices: nextDevs,
+                activeDeviceModalId:
+                  state.activeDeviceModalId === msg.device_id
+                    ? null
+                    : state.activeDeviceModalId,
+              };
+            });
           } else if (
             msg.type === "house_updated" &&
             msg.house &&
-            !get().savingLayout
+            !get().savingLayout &&
+            layoutDebounceTimer === undefined
           ) {
             set({ layout: msg.house });
           }
@@ -423,6 +469,7 @@ export const useHouseStore = create<HouseStore>((set, get) => ({
         }
       };
       ws.onclose = () => {
+        clearPing();
         set({ wsConnected: false });
         if (!closed) retryTimer = window.setTimeout(connect, 2000);
       };
@@ -431,6 +478,7 @@ export const useHouseStore = create<HouseStore>((set, get) => ({
     connect();
     return () => {
       closed = true;
+      clearPing();
       if (retryTimer) window.clearTimeout(retryTimer);
       ws?.close();
     };
@@ -441,6 +489,36 @@ export const useHouseStore = create<HouseStore>((set, get) => ({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action, payload }),
+    });
+    if (res.ok) {
+      const updated: AnyDeviceState = await res.json();
+      set((state) => ({
+        devices: { ...state.devices, [updated.id]: updated },
+      }));
+    }
+  },
+
+  optimisticPatchDevice: (deviceId, patch) => {
+    set((state) => {
+      const existing = state.devices[deviceId];
+      if (!existing) return state;
+      return {
+        devices: {
+          ...state.devices,
+          [deviceId]: { ...existing, ...patch } as AnyDeviceState,
+        },
+      };
+    });
+  },
+
+  renameDevice: async (deviceId, name) => {
+    const clean = name.trim();
+    if (!clean) return;
+    get().optimisticPatchDevice(deviceId, { name: clean });
+    const res = await authFetch(`/api/devices/${deviceId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: clean }),
     });
     if (res.ok) {
       const updated: AnyDeviceState = await res.json();
@@ -463,6 +541,10 @@ export const useHouseStore = create<HouseStore>((set, get) => ({
   previewLayout: (nextLayout) => set({ layout: nextLayout }),
 
   commitLayout: async (nextLayout, pushHistory = true) => {
+    if (layoutDebounceTimer !== undefined) {
+      window.clearTimeout(layoutDebounceTimer);
+      layoutDebounceTimer = undefined;
+    }
     if (pushHistory && get().layout) {
       const prevCopy: HouseLayout = JSON.parse(JSON.stringify(get().layout));
       set((s) => ({
@@ -484,6 +566,20 @@ export const useHouseStore = create<HouseStore>((set, get) => ({
     } finally {
       set({ savingLayout: false });
     }
+  },
+
+  commitLayoutDebounced: (nextLayout, delayMs = 350) => {
+    set({ layout: nextLayout });
+    if (layoutDebounceTimer !== undefined) {
+      window.clearTimeout(layoutDebounceTimer);
+    }
+    layoutDebounceTimer = window.setTimeout(() => {
+      layoutDebounceTimer = undefined;
+      const latest = get().layout;
+      if (latest) {
+        void get().commitLayout(latest, false);
+      }
+    }, delayMs);
   },
 
   undo: async () => {
@@ -561,7 +657,11 @@ export const useHouseStore = create<HouseStore>((set, get) => ({
     const floors = layout.floors.map((f) =>
       f.id === floorId ? { ...f, ...patch } : f
     );
-    await get().commitLayout({ ...layout, floors });
+    if ("customGlb" in patch) {
+      await get().commitLayout({ ...layout, floors });
+    } else {
+      get().commitLayoutDebounced({ ...layout, floors });
+    }
   },
 
   deleteFloor: async (floorId) => {
@@ -645,7 +745,7 @@ export const useHouseStore = create<HouseStore>((set, get) => ({
     const floors = layout.floors.map((f) =>
       f.id === floor.id ? { ...f, zones } : f
     );
-    await get().commitLayout({ ...layout, floors });
+    get().commitLayoutDebounced({ ...layout, floors });
   },
 
   updateZoneRect: async (zoneId, rectId, patch, persist = true) => {
@@ -923,6 +1023,7 @@ export const useHouseStore = create<HouseStore>((set, get) => ({
     const layout = get().layout;
     const floor = get().getActiveFloor();
     if (!layout || !floor) return;
+    const removedNode = floor.deviceNodes.find((n) => n.id === id);
     const floors = layout.floors.map((f) =>
       f.id === floor.id
         ? { ...f, deviceNodes: f.deviceNodes.filter((n) => n.id !== id) }
@@ -930,6 +1031,30 @@ export const useHouseStore = create<HouseStore>((set, get) => ({
     );
     await get().commitLayout({ ...layout, floors });
     set({ selectedEntity: null });
+
+    if (removedNode) {
+      const stillReferenced = floors.some((f) =>
+        f.deviceNodes.some((n) => n.deviceId === removedNode.deviceId)
+      );
+      if (!stillReferenced) {
+        const res = await authFetch(`/api/devices/${removedNode.deviceId}`, {
+          method: "DELETE",
+        });
+        if (res.ok || res.status === 404) {
+          set((state) => {
+            const nextDevs = { ...state.devices };
+            delete nextDevs[removedNode.deviceId];
+            return {
+              devices: nextDevs,
+              activeDeviceModalId:
+                state.activeDeviceModalId === removedNode.deviceId
+                  ? null
+                  : state.activeDeviceModalId,
+            };
+          });
+        }
+      }
+    }
   },
 
   deleteSelectedEntity: async () => {

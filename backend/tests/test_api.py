@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from fastapi.testclient import TestClient
 
+from app.adapters.cync_light import CyncLightAdapter
 from app.main import create_app
 
 
@@ -34,6 +35,11 @@ def test_auth_isolation_and_v1_migration(tmp_path: Path) -> None:
 
     app = create_app(data_dir=data_dir)
     with TestClient(app) as client:
+        # Health endpoint & strict SQLite isolation from any .env.local DATABASE_URL
+        health = client.get("/api/health")
+        assert health.status_code == 200
+        assert health.json()["db_backend"] == "sqlite"
+
         # Unauthenticated requests must be rejected
         assert client.get("/api/house").status_code == 401
         assert client.get("/api/devices").status_code == 401
@@ -41,6 +47,7 @@ def test_auth_isolation_and_v1_migration(tmp_path: Path) -> None:
         # First registered user ("erick") inherits the local v1 house migrated to v2
         reg_a = client.post("/api/auth/register", json={"username": "erick", "password": "secret123"})
         assert reg_a.status_code == 200
+        user_a_id = reg_a.json()["user"]["id"]
         headers_a = {"Authorization": f"Bearer {reg_a.json()['token']}"}
 
         house_a = client.get("/api/house", headers=headers_a).json()
@@ -51,6 +58,7 @@ def test_auth_isolation_and_v1_migration(tmp_path: Path) -> None:
         # Second registered user ("ana") gets a fresh isolated starter house
         reg_b = client.post("/api/auth/register", json={"username": "ana", "password": "secret456"})
         assert reg_b.status_code == 200
+        user_b_id = reg_b.json()["user"]["id"]
         headers_b = {"Authorization": f"Bearer {reg_b.json()['token']}"}
 
         house_b = client.get("/api/house", headers=headers_b).json()
@@ -67,8 +75,32 @@ def test_auth_isolation_and_v1_migration(tmp_path: Path) -> None:
         bulb_b = next(d for d in devs_b if d["id"] == "cync-bulb-1")
         assert bulb_b["color_hex"] != "#7c3aed"
 
+        # Adding a 2nd Cync bulb for Erick must share Erick's CyncAccountHub (not Ana's)
+        add_bulb = client.post(
+            "/api/devices",
+            headers=headers_a,
+            json={
+                "device_id": "light-closet",
+                "name": "Foco Clóset",
+                "kind": "light",
+                "brand": "GE Cync",
+            },
+        )
+        assert add_bulb.status_code == 200
 
-def test_websocket_sync_and_glb_upload(tmp_path: Path) -> None:
+        ws_a = app.state.manager.workspaces[user_a_id]
+        ws_b = app.state.manager.workspaces[user_b_id]
+        bulb1_a = ws_a.get_adapter("cync-bulb-1")
+        bulb2_a = ws_a.get_adapter("light-closet")
+        bulb1_b = ws_b.get_adapter("cync-bulb-1")
+        assert isinstance(bulb1_a, CyncLightAdapter)
+        assert isinstance(bulb2_a, CyncLightAdapter)
+        assert isinstance(bulb1_b, CyncLightAdapter)
+        assert bulb1_a.hub is bulb2_a.hub
+        assert bulb1_a.hub is not bulb1_b.hub
+
+
+def test_device_rename_delete_websocket_and_glb(tmp_path: Path) -> None:
     app = create_app(data_dir=tmp_path / "data")
     with TestClient(app) as client:
         reg = client.post("/api/auth/register", json={"username": "tester", "password": "pass1234"})
@@ -81,6 +113,11 @@ def test_websocket_sync_and_glb_upload(tmp_path: Path) -> None:
             assert snap["type"] == "snapshot"
             assert len(snap["devices"]) == 3
 
+            # Heartbeat ping/pong
+            ws.send_json({"type": "ping"})
+            assert ws.receive_json() == {"type": "pong"}
+
+            # TV command broadcast
             cmd_res = client.post(
                 "/api/devices/tcl-google-tv-1/command",
                 headers=headers,
@@ -88,10 +125,44 @@ def test_websocket_sync_and_glb_upload(tmp_path: Path) -> None:
             )
             assert cmd_res.status_code == 200
             assert cmd_res.json()["current_app"] == "Netflix"
-
             ws_ev = ws.receive_json()
             assert ws_ev["type"] == "device_state"
             assert ws_ev["device"]["current_app"] == "Netflix"
+
+            # Add, rename, and delete a smart bulb with live WebSocket broadcasts
+            create_res = client.post(
+                "/api/devices",
+                headers=headers,
+                json={
+                    "device_id": "light-pasillo",
+                    "name": "Foco Temporal",
+                    "kind": "light",
+                    "brand": "GE Cync",
+                },
+            )
+            assert create_res.status_code == 200
+            assert ws.receive_json()["type"] == "device_state"
+
+            rename_res = client.patch(
+                "/api/devices/light-pasillo",
+                headers=headers,
+                json={"name": "Foco Pasillo"},
+            )
+            assert rename_res.status_code == 200
+            assert rename_res.json()["name"] == "Foco Pasillo"
+            ren_ev = ws.receive_json()
+            assert ren_ev["type"] == "device_state"
+            assert ren_ev["device"]["name"] == "Foco Pasillo"
+
+            del_res = client.delete("/api/devices/light-pasillo", headers=headers)
+            assert del_res.status_code == 200
+            del_ev = ws.receive_json()
+            assert del_ev == {"type": "device_removed", "device_id": "light-pasillo"}
+
+            # Verify removed from storage & workspace
+            assert client.delete("/api/devices/light-pasillo", headers=headers).status_code == 404
+            remaining_ids = {d["id"] for d in client.get("/api/devices", headers=headers).json()}
+            assert "light-pasillo" not in remaining_ids
 
         # GLB upload validation
         bad = client.post(

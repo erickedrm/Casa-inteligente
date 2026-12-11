@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import {
   Columns2,
   Eye,
@@ -14,13 +14,34 @@ import {
   Wifi,
 } from "lucide-react";
 import { HouseCanvas } from "./components/scene/HouseCanvas";
-import { Blueprint2DCanvas } from "./components/blueprint/Blueprint2DCanvas";
-import { BuilderToolbar } from "./components/hud/BuilderToolbar";
-import { LightControlModal } from "./components/hud/LightControlModal";
-import { TvRemoteModal } from "./components/hud/TvRemoteModal";
-import { AlexaControlModal } from "./components/hud/AlexaControlModal";
 import { LoginScreen } from "./components/auth/LoginScreen";
 import { useHouseStore } from "./store/useHouseStore";
+
+const Blueprint2DCanvas = lazy(() =>
+  import("./components/blueprint/Blueprint2DCanvas").then((m) => ({
+    default: m.Blueprint2DCanvas,
+  }))
+);
+const BuilderToolbar = lazy(() =>
+  import("./components/hud/BuilderToolbar").then((m) => ({
+    default: m.BuilderToolbar,
+  }))
+);
+const LightControlModal = lazy(() =>
+  import("./components/hud/LightControlModal").then((m) => ({
+    default: m.LightControlModal,
+  }))
+);
+const TvRemoteModal = lazy(() =>
+  import("./components/hud/TvRemoteModal").then((m) => ({
+    default: m.TvRemoteModal,
+  }))
+);
+const AlexaControlModal = lazy(() =>
+  import("./components/hud/AlexaControlModal").then((m) => ({
+    default: m.AlexaControlModal,
+  }))
+);
 
 export const App: React.FC = () => {
   const authUser = useHouseStore((s) => s.authUser);
@@ -211,9 +232,17 @@ export const App: React.FC = () => {
       </header>
 
       <div className="workspace-area">
-        {show2D && <Blueprint2DCanvas />}
+        {show2D && (
+          <Suspense fallback={null}>
+            <Blueprint2DCanvas />
+          </Suspense>
+        )}
         {show3D && <HouseCanvas />}
-        {mode === "build" && <BuilderToolbar />}
+        {mode === "build" && (
+          <Suspense fallback={null}>
+            <BuilderToolbar />
+          </Suspense>
+        )}
 
         {mode === "control" && (
           <div className="bottom-dock">
@@ -265,15 +294,17 @@ export const App: React.FC = () => {
 
         {mode === "control" && activeDevice && (
           <div className="modal-overlay-panel">
-            {activeDevice.kind === "light" && (
-              <LightControlModal device={activeDevice} />
-            )}
-            {activeDevice.kind === "tv" && (
-              <TvRemoteModal device={activeDevice} />
-            )}
-            {activeDevice.kind === "speaker" && (
-              <AlexaControlModal device={activeDevice} />
-            )}
+            <Suspense fallback={null}>
+              {activeDevice.kind === "light" && (
+                <LightControlModal device={activeDevice} />
+              )}
+              {activeDevice.kind === "tv" && (
+                <TvRemoteModal device={activeDevice} />
+              )}
+              {activeDevice.kind === "speaker" && (
+                <AlexaControlModal device={activeDevice} />
+              )}
+            </Suspense>
           </div>
         )}
       </div>

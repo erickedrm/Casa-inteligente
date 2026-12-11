@@ -11,7 +11,7 @@ interface FurnitureMeshProps {
   onStartDrag: () => void;
 }
 
-export const FurnitureMesh: React.FC<FurnitureMeshProps> = ({
+export const FurnitureMesh: React.FC<FurnitureMeshProps> = React.memo(({
   item,
   isSelected,
   isBuildMode,
@@ -404,4 +404,4 @@ export const FurnitureMesh: React.FC<FurnitureMeshProps> = ({
       )}
     </group>
   );
-};
+});

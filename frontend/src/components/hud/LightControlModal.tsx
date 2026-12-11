@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Lightbulb, Link2, Power, X } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Check, Lightbulb, Link2, Pencil, Power, X } from "lucide-react";
 import { LightDeviceState } from "../../types";
 import { useHouseStore } from "../../store/useHouseStore";
 import { authFetch } from "../../utils/apiClient";
@@ -13,12 +13,28 @@ const COLOR_PRESETS = [
   { label: "Atardecer", hex: "#f97316" },
 ];
 
+function tempToPreviewHex(temp: number): string {
+  const t = Math.max(1, Math.min(100, temp)) / 100;
+  const r = Math.round(219 + (255 - 219) * t);
+  const g = Math.round(234 + (179 - 234) * t);
+  const b = Math.round(254 + (107 - 254) * t);
+  return `#${r.toString(16).padStart(2, "0")}${g
+    .toString(16)
+    .padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
+}
+
 export const LightControlModal: React.FC<{ device: LightDeviceState }> = ({
   device,
 }) => {
+  const devices = useHouseStore((s) => s.devices);
   const sendDeviceCommand = useHouseStore((s) => s.sendDeviceCommand);
+  const optimisticPatchDevice = useHouseStore((s) => s.optimisticPatchDevice);
+  const renameDevice = useHouseStore((s) => s.renameDevice);
   const setActiveDeviceModalId = useHouseStore((s) => s.setActiveDeviceModalId);
   const fetchInitialData = useHouseStore((s) => s.fetchInitialData);
+
+  const [editingName, setEditingName] = useState(false);
+  const [draftName, setDraftName] = useState(device.name);
 
   const [showPairing, setShowPairing] = useState(false);
   const [email, setEmail] = useState("");
@@ -26,6 +42,44 @@ export const LightControlModal: React.FC<{ device: LightDeviceState }> = ({
   const [otpCode, setOtpCode] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState("");
+
+  const cmdTimerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    setDraftName(device.name);
+  }, [device.id, device.name]);
+
+  useEffect(() => {
+    return () => {
+      if (cmdTimerRef.current !== undefined) {
+        window.clearTimeout(cmdTimerRef.current);
+      }
+    };
+  }, []);
+
+  const scheduleCommand = (
+    action: string,
+    payload: Record<string, unknown>,
+    delayMs = 130
+  ) => {
+    if (cmdTimerRef.current !== undefined) {
+      window.clearTimeout(cmdTimerRef.current);
+    }
+    cmdTimerRef.current = window.setTimeout(() => {
+      cmdTimerRef.current = undefined;
+      void sendDeviceCommand(device.id, action, payload);
+    }, delayMs);
+  };
+
+  const handleSaveName = async () => {
+    const clean = draftName.trim();
+    setEditingName(false);
+    if (clean && clean !== device.name) {
+      await renameDevice(device.id, clean);
+    } else {
+      setDraftName(device.name);
+    }
+  };
 
   const handleCyncLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,13 +142,63 @@ export const LightControlModal: React.FC<{ device: LightDeviceState }> = ({
     await fetchInitialData();
   };
 
+  // Detect which sibling bulbs use each physical Cync target
+  const targetOwnerByTargetId = new Map<string, string>();
+  for (const d of Object.values(devices)) {
+    if (
+      d.kind === "light" &&
+      d.id !== device.id &&
+      d.selected_target_id
+    ) {
+      targetOwnerByTargetId.set(d.selected_target_id, d.name);
+    }
+  }
+
   return (
     <div className="device-modal">
       <div className="modal-header">
         <div className="modal-title-group">
           <Lightbulb size={20} style={{ color: device.color_hex }} />
           <div>
-            <h3>{device.name}</h3>
+            {editingName ? (
+              <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                <input
+                  type="text"
+                  value={draftName}
+                  autoFocus
+                  style={{ width: "165px", padding: "3px 8px" }}
+                  onChange={(e) => setDraftName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void handleSaveName();
+                    if (e.key === "Escape") {
+                      setDraftName(device.name);
+                      setEditingName(false);
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn-primary"
+                  style={{ padding: "4px 8px" }}
+                  onClick={() => void handleSaveName()}
+                >
+                  <Check size={14} />
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                <h3>{device.name}</h3>
+                <button
+                  type="button"
+                  className="icon-close"
+                  title="Cambiar nombre del foco"
+                  style={{ opacity: 0.7 }}
+                  onClick={() => setEditingName(true)}
+                >
+                  <Pencil size={13} />
+                </button>
+              </div>
+            )}
             <span className={`badge-status ${device.paired ? "real" : "sim"}`}>
               {device.paired ? "GE Cync Conectado" : "Modo Simulación 3D"}
             </span>
@@ -129,11 +233,14 @@ export const LightControlModal: React.FC<{ device: LightDeviceState }> = ({
             min="1"
             max="100"
             value={device.brightness}
-            onChange={(e) =>
-              void sendDeviceCommand(device.id, "set_brightness", {
-                brightness: Number(e.target.value),
-              })
-            }
+            onChange={(e) => {
+              const val = Number(e.target.value);
+              optimisticPatchDevice(device.id, {
+                brightness: val,
+                is_on: val > 0,
+              });
+              scheduleCommand("set_brightness", { brightness: val });
+            }}
           />
         </div>
       </div>
@@ -146,11 +253,16 @@ export const LightControlModal: React.FC<{ device: LightDeviceState }> = ({
               key={p.label}
               type="button"
               className="swatch-btn"
-              onClick={() =>
+              onClick={() => {
+                optimisticPatchDevice(device.id, {
+                  color_hex: p.hex,
+                  color_mode: "rgb",
+                  is_on: true,
+                });
                 void sendDeviceCommand(device.id, "set_color_rgb", {
                   color_hex: p.hex,
-                })
-              }
+                });
+              }}
             >
               <span
                 className="swatch-dot"
@@ -166,11 +278,15 @@ export const LightControlModal: React.FC<{ device: LightDeviceState }> = ({
           <input
             type="color"
             value={device.color_hex}
-            onChange={(e) =>
-              void sendDeviceCommand(device.id, "set_color_rgb", {
-                color_hex: e.target.value,
-              })
-            }
+            onChange={(e) => {
+              const hex = e.target.value;
+              optimisticPatchDevice(device.id, {
+                color_hex: hex,
+                color_mode: "rgb",
+                is_on: true,
+              });
+              scheduleCommand("set_color_rgb", { color_hex: hex });
+            }}
           />
         </div>
 
@@ -184,28 +300,36 @@ export const LightControlModal: React.FC<{ device: LightDeviceState }> = ({
             min="1"
             max="100"
             value={device.color_temp}
-            onChange={(e) =>
-              void sendDeviceCommand(device.id, "set_color_temp", {
-                color_temp: Number(e.target.value),
-              })
-            }
+            onChange={(e) => {
+              const temp = Number(e.target.value);
+              optimisticPatchDevice(device.id, {
+                color_temp: temp,
+                color_mode: "white",
+                color_hex: tempToPreviewHex(temp),
+                is_on: true,
+              });
+              scheduleCommand("set_color_temp", { color_temp: temp });
+            }}
           />
         </div>
       </div>
 
-      {/* Active Target Selector (always visible when paired with multiple Cync bulbs) */}
+      {/* Active Target Selector (always visible when paired with GE Cync bulbs) */}
       {device.paired && device.cync_targets && device.cync_targets.length > 0 && (
         <label className="field-row">
-          <span>Foco físico asignado</span>
+          <span>Foco físico asignado en tu app Cync</span>
           <select
             value={device.selected_target_id || ""}
             onChange={(e) => void handleSelectTarget(e.target.value)}
           >
-            {device.cync_targets.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
+            {device.cync_targets.map((t) => {
+              const usedBy = targetOwnerByTargetId.get(t.id);
+              return (
+                <option key={t.id} value={t.id}>
+                  {usedBy ? `${t.name} (también en ${usedBy})` : t.name}
+                </option>
+              );
+            })}
           </select>
         </label>
       )}
@@ -219,29 +343,13 @@ export const LightControlModal: React.FC<{ device: LightDeviceState }> = ({
         >
           <Link2 size={15} />{" "}
           {device.paired
-            ? "Configuración de cuenta GE Cync"
+            ? "Configuración de cuenta GE Cync (compartida en tu casa)"
             : "Vincular con mi cuenta de la app GE Cync"}
         </button>
 
         {(showPairing || device.awaiting_otp) && (
           <div className="pairing-body">
             <p className="hint-text">{device.status_message}</p>
-
-            {device.cync_targets && device.cync_targets.length > 0 && (
-              <label className="field-row">
-                <span>Foco real asignado:</span>
-                <select
-                  value={device.selected_target_id || ""}
-                  onChange={(e) => void handleSelectTarget(e.target.value)}
-                >
-                  {device.cync_targets.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
 
             {!device.awaiting_otp ? (
               <form onSubmit={handleCyncLogin} className="stack-form">

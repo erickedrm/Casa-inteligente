@@ -104,6 +104,10 @@ class CreateDeviceRequest(BaseModel):
     brand: str = "generic"
 
 
+class UpdateDeviceRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+
 class TclPairStartRequest(BaseModel):
     host: str
 

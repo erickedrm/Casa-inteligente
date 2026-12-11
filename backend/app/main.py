@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import functools
 import os
 import re
 import socket
@@ -43,9 +44,11 @@ from .models import (
     HouseLayout,
     TclPairFinishRequest,
     TclPairStartRequest,
+    UpdateDeviceRequest,
 )
 
 
+@functools.lru_cache(maxsize=1)
 def _detect_lan_ip() -> str:
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
@@ -74,7 +77,15 @@ def create_app(
     allow_signup = _is_truthy(os.environ.get("ALLOW_SIGNUP"), default=True)
     cloud_mode = _is_truthy(os.environ.get("CLOUD_MODE"), default=bool(os.environ.get("RENDER")))
 
-    manager = MultiUserManager(data_dir=resolved_data_dir, database_url=database_url)
+    # When an explicit data_dir is passed (e.g. isolated unit tests) without database_url,
+    # force local SQLite in that data_dir so tests never write to production DATABASE_URL.
+    resolved_db_url = (
+        database_url
+        if database_url is not None
+        else ("" if data_dir is not None else None)
+    )
+
+    manager = MultiUserManager(data_dir=resolved_data_dir, database_url=resolved_db_url)
     auth_service = AuthService(data_dir=resolved_data_dir)
 
     @asynccontextmanager
@@ -84,7 +95,7 @@ def create_app(
 
     app = FastAPI(
         title="Casa 3D · Gemelo Digital Inteligente API",
-        version="2.1.0",
+        version="2.2.0",
         lifespan=lifespan,
     )
 
@@ -118,6 +129,14 @@ def create_app(
                 detail="Usuario no encontrado.",
             )
         return user
+
+    @app.get("/api/health")
+    async def health_check() -> dict[str, str]:
+        return {
+            "status": "ok",
+            "version": "2.2.0",
+            "db_backend": "postgres" if manager.storage.is_postgres else "sqlite",
+        }
 
     @app.get("/api/info")
     async def get_server_info() -> dict[str, Any]:
@@ -227,6 +246,32 @@ def create_app(
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.patch("/api/devices/{device_id}")
+    async def rename_device(
+        device_id: str,
+        req: UpdateDeviceRequest,
+        user: dict[str, Any] = Depends(get_current_user),
+    ) -> dict[str, Any]:
+        ws = await manager.get_workspace(user["id"])
+        try:
+            return await ws.rename_device(device_id, req.name)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.delete("/api/devices/{device_id}")
+    async def delete_device(
+        device_id: str,
+        user: dict[str, Any] = Depends(get_current_user),
+    ) -> dict[str, str]:
+        ws = await manager.get_workspace(user["id"])
+        try:
+            await ws.remove_device(device_id)
+            return {"status": "deleted", "device_id": device_id}
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     @app.post("/api/devices/{device_id}/command")
     async def send_command(

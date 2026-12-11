@@ -31,7 +31,9 @@ interface Wall3DMeshProps {
   onSelectOpening: (id: string) => void;
 }
 
-const Wall3DMesh: React.FC<Wall3DMeshProps> = ({
+const EMPTY_OPENINGS: WallOpening[] = [];
+
+const Wall3DMesh: React.FC<Wall3DMeshProps> = React.memo(({
   wall,
   openings,
   wallHeight,
@@ -75,8 +77,9 @@ const Wall3DMesh: React.FC<Wall3DMeshProps> = ({
       }
     }
 
-    const next = THREE.MathUtils.lerp(grp.scale.y, targetScale, 0.16);
-    grp.scale.y = next;
+    if (Math.abs(grp.scale.y - targetScale) > 0.002) {
+      grp.scale.y = THREE.MathUtils.lerp(grp.scale.y, targetScale, 0.16);
+    }
   });
 
   if (length < 0.05) return null;
@@ -193,7 +196,7 @@ const Wall3DMesh: React.FC<Wall3DMeshProps> = ({
       })}
     </group>
   );
-};
+});
 
 interface FloorLevel3DProps {
   floor: FloorLevel;
@@ -211,7 +214,7 @@ interface FloorLevel3DProps {
   onQuickToggleDevice: (deviceId: string) => void;
 }
 
-export const FloorLevel3D: React.FC<FloorLevel3DProps> = ({
+export const FloorLevel3D: React.FC<FloorLevel3DProps> = React.memo(({
   floor,
   isActiveFloor,
   devices,
@@ -227,6 +230,16 @@ export const FloorLevel3D: React.FC<FloorLevel3DProps> = ({
   onQuickToggleDevice,
 }) => {
   const elevationY = floor.levelIndex * floor.wallHeight;
+
+  const openingsByWall = useMemo(() => {
+    const map = new Map<string, WallOpening[]>();
+    for (const op of floor.openings) {
+      const arr = map.get(op.wallId);
+      if (arr) arr.push(op);
+      else map.set(op.wallId, [op]);
+    }
+    return map;
+  }, [floor.openings]);
 
   const floorCenter = useMemo<[number, number]>(() => {
     const rects = floor.zones.flatMap((z) => z.rects);
@@ -343,7 +356,7 @@ export const FloorLevel3D: React.FC<FloorLevel3DProps> = ({
           <Wall3DMesh
             key={w.id}
             wall={w}
-            openings={floor.openings}
+            openings={openingsByWall.get(w.id) || EMPTY_OPENINGS}
             wallHeight={floor.wallHeight}
             floorCenter={floorCenter}
             elevationY={elevationY}
@@ -402,4 +415,4 @@ export const FloorLevel3D: React.FC<FloorLevel3DProps> = ({
       ))}
     </group>
   );
-};
+});

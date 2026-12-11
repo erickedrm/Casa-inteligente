@@ -51,6 +51,7 @@ const CATALOG_GROUPS = [
 
 export const BuilderToolbar: React.FC = () => {
   const layout = useHouseStore((s) => s.layout);
+  const devices = useHouseStore((s) => s.devices);
   const activeFloorId = useHouseStore((s) => s.activeFloorId);
   const selectedEntity = useHouseStore((s) => s.selectedEntity);
   const setActiveFloorId = useHouseStore((s) => s.setActiveFloorId);
@@ -80,9 +81,11 @@ export const BuilderToolbar: React.FC = () => {
   const addSmartDeviceWithNode = useHouseStore((s) => s.addSmartDeviceWithNode);
   const updateDeviceNode = useHouseStore((s) => s.updateDeviceNode);
   const deleteDeviceNode = useHouseStore((s) => s.deleteDeviceNode);
+  const renameDevice = useHouseStore((s) => s.renameDevice);
   const uploadGlbFile = useHouseStore((s) => s.uploadGlbFile);
   const pushUndoSnapshot = useHouseStore((s) => s.pushUndoSnapshot);
   const commitLayout = useHouseStore((s) => s.commitLayout);
+  const commitLayoutDebounced = useHouseStore((s) => s.commitLayoutDebounced);
 
   const [activeTab, setActiveTab] = useState<"catalog" | "zones" | "devices">(
     "catalog"
@@ -324,11 +327,15 @@ export const BuilderToolbar: React.FC = () => {
               <input
                 type="color"
                 value={selectedWall.color}
-                onChange={(e) =>
-                  void updateWallSegment(selectedWall.id, {
-                    color: e.target.value,
-                  })
-                }
+                onChange={(e) => {
+                  void updateWallSegment(
+                    selectedWall.id,
+                    { color: e.target.value },
+                    false
+                  );
+                  const latest = useHouseStore.getState().layout;
+                  if (latest) commitLayoutDebounced(latest);
+                }}
               />
             </label>
             <span className="hint-text">
@@ -570,11 +577,15 @@ export const BuilderToolbar: React.FC = () => {
               <input
                 type="color"
                 value={selectedFurniture.color || "#3b82f6"}
-                onChange={(e) =>
-                  void updateFurniture(selectedFurniture.id, {
-                    color: e.target.value,
-                  })
-                }
+                onChange={(e) => {
+                  void updateFurniture(
+                    selectedFurniture.id,
+                    { color: e.target.value },
+                    false
+                  );
+                  const latest = useHouseStore.getState().layout;
+                  if (latest) commitLayoutDebounced(latest);
+                }}
               />
             </label>
           </div>
@@ -627,15 +638,42 @@ export const BuilderToolbar: React.FC = () => {
       {selectedDeviceNode && (
         <div className="builder-section highlight-box">
           <div className="inspector-header">
-            <strong>Dispositivo Smart 3D</strong>
+            <strong>
+              {devices[selectedDeviceNode.deviceId]?.name || "Dispositivo Smart 3D"}
+            </strong>
             <button
               type="button"
               className="btn-danger-icon"
+              title="Eliminar dispositivo"
               onClick={() => void deleteDeviceNode(selectedDeviceNode.id)}
             >
               <Trash2 size={14} />
             </button>
           </div>
+          {devices[selectedDeviceNode.deviceId] && (
+            <label className="field-row">
+              <span>Nombre del dispositivo</span>
+              <input
+                type="text"
+                defaultValue={devices[selectedDeviceNode.deviceId].name}
+                key={selectedDeviceNode.deviceId}
+                onBlur={(e) => {
+                  const val = e.target.value.trim();
+                  if (
+                    val &&
+                    val !== devices[selectedDeviceNode.deviceId]?.name
+                  ) {
+                    void renameDevice(selectedDeviceNode.deviceId, val);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    (e.target as HTMLInputElement).blur();
+                  }
+                }}
+              />
+            </label>
+          )}
           <label className="field-row">
             <span>Altura Y: {selectedDeviceNode.position[1].toFixed(2)} m</span>
             <input

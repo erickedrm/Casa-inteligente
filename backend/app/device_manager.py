@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any
@@ -8,7 +9,7 @@ from fastapi import WebSocket
 
 from .adapters.alexa_speaker import AlexaSpeakerAdapter
 from .adapters.base_adapter import DeviceAdapter
-from .adapters.cync_light import CyncLightAdapter
+from .adapters.cync_light import CyncAccountHub, CyncLightAdapter
 from .adapters.tcl_google_tv import TclGoogleTvAdapter
 from .migration import migrate_house_dict
 from .models import (
@@ -42,6 +43,8 @@ DEFAULT_DEVICES_REGISTRY = [
         "brand": "Amazon Alexa",
     },
 ]
+
+DEFAULT_DEVICE_IDS = {d["device_id"] for d in DEFAULT_DEVICES_REGISTRY}
 
 
 def build_starter_house(house_name: str = "Mi Casa 3D") -> HouseLayout:
@@ -96,7 +99,7 @@ def build_starter_house(house_name: str = "Mi Casa 3D") -> HouseLayout:
 
 
 class UserWorkspace:
-    """Per-user isolated house layout, smart device adapters, and WebSocket hub."""
+    """Per-user isolated house layout, smart device adapters, shared Cync hub, and WebSocket hub."""
 
     def __init__(
         self,
@@ -108,9 +111,11 @@ class UserWorkspace:
         self.storage = storage
         self.secrets_dir = secrets_dir / user_id
         self.secrets_dir.mkdir(parents=True, exist_ok=True)
+        self.cync_hub = CyncAccountHub()
         self.adapters: dict[str, DeviceAdapter] = {}
         self.ws_clients: set[WebSocket] = set()
         self._started = False
+        self._start_lock = asyncio.Lock()
 
     async def broadcast(self, message: dict[str, Any]) -> None:
         stale: list[WebSocket] = []
@@ -142,6 +147,7 @@ class UserWorkspace:
                 on_state_change=self._on_device_state_change,
                 initial_secrets=secrets,
                 save_secrets=save_sec,
+                hub=self.cync_hub,
             )
         if kind == "tv":
             return TclGoogleTvAdapter(
@@ -164,29 +170,77 @@ class UserWorkspace:
     async def ensure_started(self) -> None:
         if self._started:
             return
-        self._started = True
+        async with self._start_lock:
+            if self._started:
+                return
 
-        entries = self.storage.list_devices(self.user_id)
-        if not entries:
-            for d in DEFAULT_DEVICES_REGISTRY:
-                self.storage.upsert_device(
-                    self.user_id,
-                    d["device_id"],
-                    d["name"],
-                    d["kind"],
-                    d["brand"],
-                    {},
-                )
             entries = self.storage.list_devices(self.user_id)
+            if not entries:
+                for d in DEFAULT_DEVICES_REGISTRY:
+                    self.storage.upsert_device(
+                        self.user_id,
+                        d["device_id"],
+                        d["name"],
+                        d["kind"],
+                        d["brand"],
+                        {},
+                    )
+                entries = self.storage.list_devices(self.user_id)
+            else:
+                # Prune orphaned dynamically-added devices not placed in any floor
+                house = self.load_house()
+                referenced_ids = {
+                    node.deviceId
+                    for fl in house.floors
+                    for node in fl.deviceNodes
+                }
+                kept_entries: list[dict[str, Any]] = []
+                # Preserve any valid Cync token from an orphan before deleting it if needed
+                donor_cync_sec = next(
+                    (
+                        e["secrets"]
+                        for e in entries
+                        if e["kind"] == "light" and "access_token" in (e.get("secrets") or {})
+                    ),
+                    None,
+                )
+                for entry in entries:
+                    dev_id = entry["device_id"]
+                    if dev_id in referenced_ids or dev_id in DEFAULT_DEVICE_IDS:
+                        if (
+                            entry["kind"] == "light"
+                            and donor_cync_sec
+                            and "access_token" not in (entry.get("secrets") or {})
+                        ):
+                            merged = {**donor_cync_sec}
+                            merged.pop("selected_target_id", None)
+                            entry["secrets"] = merged
+                            self.storage.update_device_secrets(self.user_id, dev_id, merged)
+                        kept_entries.append(entry)
+                    else:
+                        self.storage.delete_device(self.user_id, dev_id)
+                entries = kept_entries
 
-        for entry in entries:
-            adapter = self._build_adapter(entry)
-            self.adapters[adapter.device_id] = adapter
-            await adapter.connect()
+            # Register all adapters before connecting so CyncAccountHub sees every bulb's credentials
+            for entry in entries:
+                adapter = self._build_adapter(entry)
+                self.adapters[adapter.device_id] = adapter
+
+            if self.adapters:
+                await asyncio.gather(
+                    *(adapter.connect() for adapter in self.adapters.values()),
+                    return_exceptions=True,
+                )
+
+            self._started = True
 
     async def shutdown(self) -> None:
-        for adapter in self.adapters.values():
-            await adapter.disconnect()
+        if self.adapters:
+            await asyncio.gather(
+                *(adapter.disconnect() for adapter in self.adapters.values()),
+                return_exceptions=True,
+            )
+        await self.cync_hub.shutdown()
 
     def list_states(self) -> list[dict[str, Any]]:
         return [adapter.get_state() for adapter in self.adapters.values()]
@@ -211,11 +265,30 @@ class UserWorkspace:
         }
         self.storage.upsert_device(self.user_id, device_id, name, kind, brand, {})
         adapter = self._build_adapter(entry)
-        await adapter.connect()
         self.adapters[device_id] = adapter
+        await adapter.connect()
         state = adapter.get_state()
         await self._on_device_state_change(device_id, state)
         return state
+
+    async def rename_device(self, device_id: str, new_name: str) -> dict[str, Any]:
+        adapter = self.get_adapter(device_id)
+        clean_name = new_name.strip()
+        if not clean_name:
+            raise ValueError("El nombre del dispositivo no puede estar vacío")
+        adapter.name = clean_name
+        self.storage.rename_device(self.user_id, device_id, clean_name)
+        state = adapter.get_state()
+        await self._on_device_state_change(device_id, state)
+        return state
+
+    async def remove_device(self, device_id: str) -> None:
+        adapter = self.adapters.pop(device_id, None)
+        if not adapter:
+            raise KeyError(f"Dispositivo '{device_id}' no encontrado")
+        await adapter.disconnect()
+        self.storage.delete_device(self.user_id, device_id)
+        await self.broadcast({"type": "device_removed", "device_id": device_id})
 
     def load_house(self) -> HouseLayout:
         raw = self.storage.get_house_json(self.user_id)
@@ -251,16 +324,20 @@ class MultiUserManager:
 
         self.storage = DatabaseStorage(data_dir=data_dir, database_url=database_url)
         self.workspaces: dict[str, UserWorkspace] = {}
+        self._lock = asyncio.Lock()
 
     async def get_workspace(self, user_id: str) -> UserWorkspace:
         ws = self.workspaces.get(user_id)
-        if not ws:
-            ws = UserWorkspace(
-                user_id=user_id,
-                storage=self.storage,
-                secrets_dir=self.secrets_dir,
-            )
-            self.workspaces[user_id] = ws
+        if ws is None:
+            async with self._lock:
+                ws = self.workspaces.get(user_id)
+                if ws is None:
+                    ws = UserWorkspace(
+                        user_id=user_id,
+                        storage=self.storage,
+                        secrets_dir=self.secrets_dir,
+                    )
+                    self.workspaces[user_id] = ws
         await ws.ensure_started()
         return ws
 
@@ -333,5 +410,6 @@ class MultiUserManager:
             )
 
     async def shutdown(self) -> None:
-        for ws in self.workspaces.values():
+        for ws in list(self.workspaces.values()):
             await ws.shutdown()
+        self.storage.close()
