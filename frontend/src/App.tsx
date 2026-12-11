@@ -71,6 +71,23 @@ export const App: React.FC = () => {
   const connectWebSocket = useHouseStore((s) => s.connectWebSocket);
 
   const [lanIp, setLanIp] = useState<string>("");
+  const [isMobile, setIsMobile] = useState<boolean>(
+    () => window.matchMedia("(max-width: 760px)").matches
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 760px)");
+    const onChange = () => setIsMobile(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  // On phones, 2D+3D side by side is too cramped: show one pane at a time
+  useEffect(() => {
+    if (isMobile && mode === "build" && editorViewMode === "split") {
+      setEditorViewMode("2d");
+    }
+  }, [isMobile, mode, editorViewMode, setEditorViewMode]);
 
   useEffect(() => {
     void checkAuthStatus();
@@ -112,7 +129,7 @@ export const App: React.FC = () => {
   const show3D = mode === "control" || editorViewMode === "split" || editorViewMode === "3d";
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${mode === "build" ? "is-build" : ""}`}>
       <header className="top-header">
         <div className="brand-block">
           <Home size={20} className="accent-cyan" />
@@ -123,12 +140,14 @@ export const App: React.FC = () => {
                 size={12}
                 className={wsConnected ? "online-dot" : "offline-dot"}
               />
-              {wsConnected ? "Sincronizado en vivo" : "Reconectando..."}
-              {!cloudMode && lanIp &&
-                ` · Celular Wi-Fi: http://${lanIp}:${
-                  window.location.port || "8000"
-                }`}
-              {` · @${authUser.username}`}
+              <span className="status-text">
+                {wsConnected ? "Sincronizado en vivo" : "Reconectando..."}
+                {!cloudMode && lanIp && !isMobile &&
+                  ` · Celular Wi-Fi: http://${lanIp}:${
+                    window.location.port || "8000"
+                  }`}
+                {` · @${authUser.username}`}
+              </span>
             </span>
           </div>
         </div>
@@ -175,6 +194,7 @@ export const App: React.FC = () => {
               type="button"
               className={editorViewMode === "split" ? "active" : ""}
               onClick={() => setEditorViewMode("split")}
+              style={isMobile ? { display: "none" } : undefined}
             >
               <Columns2 size={14} /> Dividido 2D+3D
             </button>

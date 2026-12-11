@@ -131,6 +131,56 @@ export const Blueprint2DCanvas: React.FC = () => {
     return () => ro.disconnect();
   }, []);
 
+  // Touch: pinch to zoom + two-finger pan (cancels any single-finger drawing/drag)
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el) return;
+    let last: { dist: number; cx: number; cy: number } | null = null;
+    const info = (t: TouchList) => {
+      const a = t[0];
+      const b = t[1];
+      return {
+        dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,
+        cx: (a.clientX + b.clientX) / 2,
+        cy: (a.clientY + b.clientY) / 2,
+      };
+    };
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        last = info(e.touches);
+        setDrag(null);
+        setSnapGuides({ xs: [], zs: [] });
+      }
+    };
+    const onMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && last) {
+        e.preventDefault();
+        const cur = info(e.touches);
+        const prev = last;
+        const factor = cur.dist / prev.dist;
+        setPpm((p) => Math.max(24, Math.min(180, Math.round(p * factor))));
+        setPan((p) => ({
+          x: p.x + (cur.cx - prev.cx),
+          y: p.y + (cur.cy - prev.cy),
+        }));
+        last = cur;
+      }
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) last = null;
+    };
+    el.addEventListener("touchstart", onStart, { passive: true });
+    el.addEventListener("touchmove", onMove, { passive: false });
+    el.addEventListener("touchend", onEnd, { passive: true });
+    el.addEventListener("touchcancel", onEnd, { passive: true });
+    return () => {
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+      el.removeEventListener("touchcancel", onEnd);
+    };
+  }, []);
+
   // Keyboard shortcuts: Ctrl+Z, Ctrl+Y, R (rotate 90°), Delete
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
@@ -213,6 +263,7 @@ export const Blueprint2DCanvas: React.FC = () => {
 
   const handleSvgPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!floor) return;
+    if (!e.isPrimary) return;
     (e.currentTarget as SVGSVGElement).setPointerCapture(e.pointerId);
     const [wx, wz] = clientToWorld(e.clientX, e.clientY);
 
@@ -268,6 +319,7 @@ export const Blueprint2DCanvas: React.FC = () => {
 
   const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!floor) return;
+    if (!e.isPrimary) return;
     const [wx, wz] = clientToWorld(e.clientX, e.clientY);
     setHoverWorld([wx, wz]);
 

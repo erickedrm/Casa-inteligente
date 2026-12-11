@@ -1206,3 +1206,293 @@ select {
   font-size: 0.75rem;
   color: #f87171;
 }
+
+/* ===================================================================
+   MOBILE / TOUCH OPTIMIZATION
+   =================================================================== */
+
+html,
+body,
+#root {
+  height: 100dvh;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.status-sub .status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.brand-block > div {
+  min-width: 0;
+}
+
+/* Bigger touch targets on any touch device */
+@media (pointer: coarse) {
+  .btn-ghost,
+  .bp-tool-btn,
+  .chip,
+  .mini-pill,
+  .catalog-btn,
+  .btn-secondary,
+  .btn-primary,
+  .scene-btn,
+  .swatch-btn,
+  .app-chip {
+    min-height: 40px;
+  }
+
+  .bp-icon-btn,
+  .nudge-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .marker-main-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 16px;
+  }
+
+  .marker-power-dot {
+    width: 28px;
+    height: 28px;
+    font-size: 13px;
+  }
+
+  .dpad-grid {
+    grid-template-columns: repeat(3, 52px);
+    grid-template-rows: repeat(3, 52px);
+  }
+
+  input[type="range"] {
+    height: 28px;
+  }
+
+  input[type="color"] {
+    width: 44px;
+    height: 34px;
+  }
+}
+
+@media (max-width: 760px) {
+  /* iOS zooms into inputs with font-size < 16px */
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* Header: compact, one row of icons */
+  .top-header {
+    padding: max(8px, env(safe-area-inset-top)) 10px 8px;
+    gap: 8px;
+  }
+
+  .brand-block {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .brand-block h1 {
+    font-size: 0.95rem;
+  }
+
+  .top-room-tabs {
+    order: 3;
+    flex: 1 1 100%;
+    padding-bottom: 2px;
+  }
+
+  .header-actions {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .header-actions .btn-ghost span {
+    display: none;
+  }
+
+  .header-actions .btn-ghost {
+    padding: 8px 12px;
+  }
+
+  .mode-toggle-btn {
+    flex: 1;
+    justify-content: center;
+    padding: 9px 12px;
+  }
+
+  .view-mode-segmented {
+    order: 4;
+    flex: 1 1 100%;
+  }
+
+  .view-mode-segmented button {
+    flex: 1;
+    justify-content: center;
+    padding: 8px 6px;
+  }
+
+  /* Build mode: stack editor pane above a bottom-sheet toolbar */
+  .workspace-area {
+    flex-direction: column;
+  }
+
+  .blueprint-pane,
+  .canvas-wrapper {
+    flex: 1 1 0%;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    border-right: none;
+  }
+
+  .builder-sidebar {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: 42%;
+    flex: 0 0 auto;
+    border-left: none;
+    border-top: 1px solid var(--panel-border);
+    border-radius: 16px 16px 0 0;
+    padding: 10px 10px max(12px, env(safe-area-inset-bottom));
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .catalog-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* Blueprint ribbon scrolls sideways instead of eating the screen */
+  .blueprint-ribbon,
+  .blueprint-subbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .blueprint-ribbon::-webkit-scrollbar,
+  .blueprint-subbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tool-group {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+
+  .bp-tool-btn,
+  .subbar-toggle,
+  .subbar-inline-slider,
+  .subbar-title {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .blueprint-zoom-controls {
+    bottom: 8px;
+    left: 8px;
+  }
+
+  .zoom-scale-label {
+    display: none;
+  }
+
+  /* Control mode: dock as full-width scroller, modal as bottom sheet */
+  .bottom-dock {
+    left: 8px;
+    right: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    transform: none;
+    max-width: none;
+    padding: 6px 8px;
+    gap: 8px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .bottom-dock::-webkit-scrollbar {
+    display: none;
+  }
+
+  .dock-card {
+    min-width: 138px;
+    padding: 8px 10px;
+    flex-shrink: 0;
+  }
+
+  .modal-overlay-panel {
+    top: auto;
+    right: 0;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 78%;
+    border-radius: 18px 18px 0 0;
+    z-index: 45;
+  }
+
+  .device-modal {
+    border-radius: 18px 18px 0 0;
+    padding: 14px 14px max(16px, env(safe-area-inset-bottom));
+    gap: 12px;
+  }
+
+  .big-power-btn {
+    width: 84px;
+    height: 64px;
+  }
+
+  .remote-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .dpad-grid {
+    align-self: center;
+  }
+
+  .color-swatches,
+  .apps-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .zone-list-row {
+    grid-template-columns: 1fr auto 40px;
+  }
+
+  .zone-list-row .tiny-check {
+    display: none;
+  }
+
+  .build-hint-banner {
+    bottom: 8px;
+    max-width: calc(100% - 16px);
+    white-space: normal;
+    text-align: center;
+    border-radius: 14px;
+  }
+
+  .login-card {
+    padding: 22px 18px;
+  }
+}
+
+@media (max-width: 760px) and (orientation: landscape) {
+  .builder-sidebar {
+    max-height: 55%;
+  }
+
+  .modal-overlay-panel {
+    max-height: 92%;
+  }
+}
