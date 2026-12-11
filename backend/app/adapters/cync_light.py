@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 from pathlib import Path
+import time
 from typing import Any
 import aiohttp
 
@@ -47,6 +48,9 @@ class CyncAccountHub:
         self._email: str = ""
         self._adapters: dict[str, CyncLightAdapter] = {}
         self._startup_attempted: bool = False
+        self.has_live_state: bool = False
+        self._initial_sync_event = asyncio.Event()
+        self._last_refresh_ts: float = 0.0
 
     @property
     def is_connected(self) -> bool:
@@ -139,12 +143,37 @@ class CyncAccountHub:
                 pass
             self._cync = None
 
+        self.has_live_state = False
+        self._initial_sync_event.clear()
+
         cync_client = await asyncio.wait_for(Cync.create(auth), timeout=15.0)
         self._cync = cync_client
         if email:
             self._email = email
         cync_client.set_update_callback(self._on_cync_push_update)
+
+        # Query real hardware state (on/off, brightness, RGB/CCT) over Cync TCP immediately!
+        self._last_refresh_ts = time.monotonic()
+        cync_client.update_device_states()
+        try:
+            await asyncio.wait_for(self._initial_sync_event.wait(), timeout=4.5)
+        except asyncio.TimeoutError:
+            pass
+
         self._sync_all_adapters_unlocked()
+
+    def request_state_refresh(self, min_interval_sec: float = 4.0) -> None:
+        """Trigger a non-blocking TCP status query to Cync bulbs if connected and not recently polled."""
+        if self._cync is None:
+            return
+        now = time.monotonic()
+        if now - self._last_refresh_ts < min_interval_sec:
+            return
+        self._last_refresh_ts = now
+        try:
+            self._cync.update_device_states()
+        except Exception:
+            pass
 
     def _sync_all_adapters_unlocked(self) -> None:
         lights = self.get_lights()
@@ -171,6 +200,8 @@ class CyncAccountHub:
             await adapter.emit_state()
 
     async def _on_cync_push_update(self, _updated: Any) -> None:
+        self.has_live_state = True
+        self._initial_sync_event.set()
         for adapter in list(self._adapters.values()):
             adapter.sync_from_target_device()
             await adapter.emit_state()
@@ -340,15 +371,31 @@ class CyncLightAdapter(DeviceAdapter):
         if not target:
             return
         self.online = bool(target.is_online)
+        # Do not overwrite state with pycync's uninitialized False/0 defaults before first TCP status packet arrives
+        if not self.hub.has_live_state:
+            return
         if target.supports_capability(CyncCapability.ON_OFF):
             self.is_on = bool(target.is_on)
         if target.supports_capability(CyncCapability.DIMMING) and target.brightness > 0:
             self.brightness = int(target.brightness)
-        if target.supports_capability(CyncCapability.RGB_COLOR):
-            r, g, b = target.rgb
-            if (r, g, b) != (0, 0, 0):
-                self.color_hex = _rgb_to_hex((r, g, b))
-                self.color_mode = "rgb"
+
+        cct = (
+            int(target.color_temp)
+            if target.supports_capability(CyncCapability.CCT_COLOR)
+            else 0
+        )
+        rgb = (
+            target.rgb
+            if target.supports_capability(CyncCapability.RGB_COLOR)
+            else (0, 0, 0)
+        )
+        if 1 <= cct <= 100:
+            self.color_temp = cct
+            self.color_mode = "white"
+            self.color_hex = _temp_to_preview_hex(cct)
+        elif rgb != (0, 0, 0):
+            self.color_hex = _rgb_to_hex(rgb)
+            self.color_mode = "rgb"
 
     def persist_user(self, user: User, email: str | None = None) -> None:
         self.secrets_dir.mkdir(parents=True, exist_ok=True)
@@ -432,6 +479,9 @@ class CyncLightAdapter(DeviceAdapter):
             self.is_on = True
             if target and target.supports_capability(CyncCapability.CCT_COLOR):
                 await self._safe_cync_call(target.set_color_temp(temp_val))
+
+        elif action == "refresh":
+            self.hub.request_state_refresh(min_interval_sec=0.5)
 
         return await self.emit_state()
 

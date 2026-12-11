@@ -229,6 +229,7 @@ def create_app(
         user: dict[str, Any] = Depends(get_current_user),
     ) -> list[dict[str, Any]]:
         ws = await manager.get_workspace(user["id"])
+        ws.refresh_live_states(min_interval_sec=4.0)
         return ws.list_states()
 
     @app.post("/api/devices")
@@ -453,6 +454,7 @@ def create_app(
         ws = await manager.get_workspace(user["id"])
         await websocket.accept()
         ws.ws_clients.add(websocket)
+        ws.refresh_live_states(min_interval_sec=3.0)
         try:
             await websocket.send_json(
                 {
@@ -464,6 +466,7 @@ def create_app(
             while True:
                 data = await websocket.receive_json()
                 if data.get("type") == "ping":
+                    ws.refresh_live_states(min_interval_sec=20.0)
                     await websocket.send_json({"type": "pong"})
         except WebSocketDisconnect:
             ws.ws_clients.discard(websocket)

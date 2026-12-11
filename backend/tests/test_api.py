@@ -179,3 +179,69 @@ def test_device_rename_delete_websocket_and_glb(tmp_path: Path) -> None:
         )
         assert ok.status_code == 200
         assert ok.json()["url"] == "/models/mesa.glb"
+
+
+def test_cync_live_state_rgb_and_white_sync(tmp_path: Path) -> None:
+    from pycync.devices.capabilities import CyncCapability
+    from app.adapters.cync_light import CyncAccountHub, CyncLightAdapter
+
+    class FakeCyncBulb:
+        unique_id = "home1-1"
+        name = "Cuarto"
+        device_id = 1
+        is_online = True
+        is_on = True
+        brightness = 100
+        color_temp = 0
+        rgb = (249, 115, 22)
+
+        def supports_capability(self, cap: CyncCapability) -> bool:
+            return cap in {
+                CyncCapability.ON_OFF,
+                CyncCapability.DIMMING,
+                CyncCapability.CCT_COLOR,
+                CyncCapability.RGB_COLOR,
+            }
+
+    fake_bulb = FakeCyncBulb()
+    hub = CyncAccountHub()
+    hub.get_lights = lambda: [fake_bulb]  # type: ignore[method-assign]
+
+    async def noop_cb(_id: str, _state: dict) -> None:
+        return None
+
+    adapter = CyncLightAdapter(
+        device_id="cync-bulb-1",
+        name="Foco Cuarto",
+        secrets_dir=tmp_path,
+        on_state_change=noop_cb,
+        hub=hub,
+    )
+    adapter.selected_target_id = "home1-1"
+
+    # Before live TCP packet arrives, uninitialized False/0 must not overwrite state
+    fake_bulb.is_on = False
+    fake_bulb.brightness = 0
+    adapter.sync_from_target_device()
+    assert adapter.is_on is True
+    assert adapter.brightness == 80
+
+    # Once live TCP status arrives in RGB mode (color_temp=0, rgb=(249,115,22) -> #f97316)
+    hub.has_live_state = True
+    fake_bulb.is_on = True
+    fake_bulb.brightness = 100
+    fake_bulb.color_temp = 0
+    fake_bulb.rgb = (249, 115, 22)
+    adapter.sync_from_target_device()
+    assert adapter.is_on is True
+    assert adapter.brightness == 100
+    assert adapter.color_mode == "rgb"
+    assert adapter.color_hex == "#f97316"
+
+    # When switched to White CCT mode (1..100), color_temp takes precedence over stale RGB bytes
+    fake_bulb.color_temp = 80
+    adapter.sync_from_target_device()
+    assert adapter.color_mode == "white"
+    assert adapter.color_temp == 80
+    assert adapter.color_hex != "#f97316"
+

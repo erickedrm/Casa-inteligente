@@ -250,6 +250,10 @@ class UserWorkspace:
     def list_states(self) -> list[dict[str, Any]]:
         return [adapter.get_state() for adapter in self.adapters.values()]
 
+    def refresh_live_states(self, min_interval_sec: float = 4.0) -> None:
+        """Request fresh hardware status from Cync bulbs so newly opened clients see real power & color."""
+        self.cync_hub.request_state_refresh(min_interval_sec=min_interval_sec)
+
     def get_adapter(self, device_id: str) -> DeviceAdapter:
         adapter = self.adapters.get(device_id)
         if not adapter:
