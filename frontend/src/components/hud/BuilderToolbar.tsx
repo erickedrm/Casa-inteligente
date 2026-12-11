@@ -82,6 +82,7 @@ export const BuilderToolbar: React.FC = () => {
   const updateDeviceNode = useHouseStore((s) => s.updateDeviceNode);
   const deleteDeviceNode = useHouseStore((s) => s.deleteDeviceNode);
   const renameDevice = useHouseStore((s) => s.renameDevice);
+  const setDeviceDecorative = useHouseStore((s) => s.setDeviceDecorative);
   const uploadGlbFile = useHouseStore((s) => s.uploadGlbFile);
   const pushUndoSnapshot = useHouseStore((s) => s.pushUndoSnapshot);
   const commitLayout = useHouseStore((s) => s.commitLayout);
@@ -674,6 +675,24 @@ export const BuilderToolbar: React.FC = () => {
               />
             </label>
           )}
+          {devices[selectedDeviceNode.deviceId]?.kind === "light" && (
+            <label className="tiny-check" style={{ margin: "6px 0" }}>
+              <input
+                type="checkbox"
+                checked={Boolean(
+                  (devices[selectedDeviceNode.deviceId] as { decorative?: boolean })
+                    .decorative
+                )}
+                onChange={(e) =>
+                  void setDeviceDecorative(
+                    selectedDeviceNode.deviceId,
+                    e.target.checked
+                  )
+                }
+              />
+              <span>Foco normal (no inteligente, no controla nada)</span>
+            </label>
+          )}
           <label className="field-row">
             <span>Altura Y: {selectedDeviceNode.position[1].toFixed(2)} m</span>
             <input
@@ -969,6 +988,21 @@ export const BuilderToolbar: React.FC = () => {
               }
             >
               <Lightbulb size={14} /> + Foco Smart
+            </button>
+            <button
+              type="button"
+              className="catalog-btn"
+              onClick={() =>
+                void addSmartDeviceWithNode({
+                  name: `Foco normal ${floor.name}`,
+                  kind: "light",
+                  brand: "Foco normal",
+                  meshType: "ceiling_light",
+                  decorative: true,
+                })
+              }
+            >
+              <Lightbulb size={14} /> + Foco normal (no smart)
             </button>
             <button
               type="button"

@@ -246,7 +246,9 @@ export const App: React.FC = () => {
 
         {mode === "control" && (
           <div className="bottom-dock">
-            {Object.values(devices).map((dev) => {
+            {Object.values(devices)
+              .filter((dev) => !(dev.kind === "light" && dev.decorative))
+              .map((dev) => {
               const isOn =
                 dev.kind === "light"
                   ? dev.is_on

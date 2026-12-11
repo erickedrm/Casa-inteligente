@@ -130,6 +130,9 @@ export interface LightDeviceState extends BaseDeviceState {
   color_temp: number;
   color_mode: "rgb" | "white";
   awaiting_otp?: boolean;
+  /** true = regular bulb placed in the room; controls nothing */
+  decorative?: boolean;
+  smart?: boolean;
   cync_targets?: Array<{ id: string; name: string }>;
   selected_target_id?: string | null;
 }

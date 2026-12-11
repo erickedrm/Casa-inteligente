@@ -306,7 +306,10 @@ class CyncLightAdapter(DeviceAdapter):
 
         self._owns_hub = hub is None
         self.hub = hub or CyncAccountHub()
-        self.hub.register(self)
+        # Decorative = regular (non-smart) bulb: placed in the 3D room but never controlled
+        self.decorative: bool = bool(self.initial_secrets.get("decorative"))
+        if not self.decorative:
+            self.hub.register(self)
 
         self.paired: bool = False
         self.online: bool = True
@@ -317,8 +320,39 @@ class CyncLightAdapter(DeviceAdapter):
         self.color_hex: str = "#ffd6a5"
         self.color_temp: int = 70
         self.color_mode: str = "rgb"  # "rgb" | "white"
-        self.selected_target_id: str | None = self.initial_secrets.get("selected_target_id")
-        self.status_message: str = "Modo simulación (inicia sesión con tu cuenta Cync para control real)"
+        self.selected_target_id: str | None = (
+            None if self.decorative else self.initial_secrets.get("selected_target_id")
+        )
+        self.status_message: str = (
+            "Foco no inteligente: solo decorativo, no controla nada"
+            if self.decorative
+            else "Modo simulación (inicia sesión con tu cuenta Cync para control real)"
+        )
+
+    async def set_decorative(self, decorative: bool) -> dict[str, Any]:
+        if decorative == self.decorative:
+            return self.get_state()
+        self.decorative = decorative
+        payload = dict(self.initial_secrets)
+        if decorative:
+            self.hub.unregister(self.device_id)
+            self.paired = False
+            self.awaiting_otp = False
+            self.selected_target_id = None
+            self.is_on = True
+            payload["decorative"] = True
+            payload.pop("selected_target_id", None)
+            self.status_message = "Foco no inteligente: solo decorativo, no controla nada"
+        else:
+            payload.pop("decorative", None)
+            self.hub.register(self)
+            self.status_message = "Modo simulación (inicia sesión con tu cuenta Cync para control real)"
+        self.initial_secrets = payload
+        if self.save_secrets:
+            self.save_secrets(payload)
+        if not decorative:
+            await self.connect()
+        return await self.emit_state()
 
     def load_saved_credentials(self) -> dict[str, Any] | None:
         if self.initial_secrets and "access_token" in self.initial_secrets:
@@ -334,6 +368,8 @@ class CyncLightAdapter(DeviceAdapter):
         return None
 
     async def connect(self) -> None:
+        if self.decorative:
+            return
         self.secrets_dir.mkdir(parents=True, exist_ok=True)
         self.load_saved_credentials()
 
@@ -414,6 +450,8 @@ class CyncLightAdapter(DeviceAdapter):
             "expires_at": user.expires_at,
             "selected_target_id": self.selected_target_id,
         }
+        if self.decorative:
+            payload["decorative"] = True
         self.initial_secrets = payload
         if self.save_secrets:
             self.save_secrets(payload)
@@ -443,6 +481,9 @@ class CyncLightAdapter(DeviceAdapter):
             await self.hub.shutdown()
 
     async def execute_command(self, action: str, payload: dict[str, Any]) -> dict[str, Any]:
+        if self.decorative:
+            self.status_message = "Foco no inteligente: solo decorativo, no controla nada"
+            return await self.emit_state()
         target = self._get_target_light() if self.paired else None
 
         if action == "toggle":
@@ -501,6 +542,8 @@ class CyncLightAdapter(DeviceAdapter):
             "name": self.name,
             "kind": self.kind,
             "brand": self.brand,
+            "decorative": self.decorative,
+            "smart": not self.decorative,
             "paired": self.paired,
             "simulated": not self.paired,
             "online": self.online,

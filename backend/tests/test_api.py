@@ -181,6 +181,38 @@ def test_device_rename_delete_websocket_and_glb(tmp_path: Path) -> None:
         assert ok.json()["url"] == "/models/mesa.glb"
 
 
+def test_decorative_non_smart_bulb(tmp_path: Path) -> None:
+    app = create_app(data_dir=tmp_path / "data")
+    with TestClient(app) as client:
+        reg = client.post("/api/auth/register", json={"username": "deco", "password": "pass1234"})
+        headers = {"Authorization": f"Bearer {reg.json()['token']}"}
+
+        res = client.post(
+            "/api/devices",
+            headers=headers,
+            json={"device_id": "light-normal", "name": "Foco normal", "kind": "light",
+                  "brand": "Foco normal", "decorative": True},
+        )
+        assert res.status_code == 200
+        assert res.json()["decorative"] is True
+        assert res.json()["smart"] is False
+
+        cmd = client.post(
+            "/api/devices/light-normal/command",
+            headers=headers,
+            json={"action": "set_color_rgb", "payload": {"color_hex": "#7c3aed"}},
+        )
+        assert cmd.status_code == 200
+        assert cmd.json()["color_hex"] != "#7c3aed"
+
+        back = client.patch("/api/devices/light-normal", headers=headers, json={"decorative": False})
+        assert back.status_code == 200
+        assert back.json()["decorative"] is False
+
+        again = client.patch("/api/devices/light-normal", headers=headers, json={"decorative": True})
+        assert again.json()["decorative"] is True
+
+
 def test_cync_live_state_rgb_and_white_sync(tmp_path: Path) -> None:
     from pycync.devices.capabilities import CyncCapability
     from app.adapters.cync_light import CyncAccountHub, CyncLightAdapter

@@ -124,6 +124,7 @@ interface HouseStore {
     patch: Partial<AnyDeviceState>
   ) => void;
   renameDevice: (deviceId: string, name: string) => Promise<void>;
+  setDeviceDecorative: (deviceId: string, decorative: boolean) => Promise<void>;
 
   commitLayout: (nextLayout: HouseLayout, pushHistory?: boolean) => Promise<void>;
   commitLayoutDebounced: (nextLayout: HouseLayout, delayMs?: number) => void;
@@ -193,6 +194,7 @@ interface HouseStore {
     brand: string;
     meshType: string;
     customGlb?: string | null;
+    decorative?: boolean;
   }) => Promise<void>;
   updateDeviceNode: (
     id: string,
@@ -519,6 +521,20 @@ export const useHouseStore = create<HouseStore>((set, get) => ({
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: clean }),
+    });
+    if (res.ok) {
+      const updated: AnyDeviceState = await res.json();
+      set((state) => ({
+        devices: { ...state.devices, [updated.id]: updated },
+      }));
+    }
+  },
+
+  setDeviceDecorative: async (deviceId, decorative) => {
+    const res = await authFetch(`/api/devices/${deviceId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decorative }),
     });
     if (res.ok) {
       const updated: AnyDeviceState = await res.json();
@@ -964,6 +980,7 @@ export const useHouseStore = create<HouseStore>((set, get) => ({
     brand,
     meshType,
     customGlb = null,
+    decorative = false,
   }) => {
     const layout = get().layout;
     const floor = get().getActiveFloor();
@@ -972,7 +989,7 @@ export const useHouseStore = create<HouseStore>((set, get) => ({
     const res = await authFetch("/api/devices", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ device_id, name, kind, brand }),
+      body: JSON.stringify({ device_id, name, kind, brand, decorative }),
     });
     if (res.ok) {
       const dev: AnyDeviceState = await res.json();

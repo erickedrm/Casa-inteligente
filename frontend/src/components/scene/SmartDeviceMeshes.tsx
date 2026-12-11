@@ -62,9 +62,10 @@ export const SmartDeviceMesh: React.FC<SmartDeviceMeshProps> = React.memo(({
   };
 
   const renderLight = (light?: LightDeviceState) => {
-    const isOn = light?.is_on ?? true;
-    const colorHex = light?.color_hex || "#ffd6a5";
-    const brightness = light?.brightness ?? 80;
+    const isDecorative = Boolean(light?.decorative);
+    const isOn = isDecorative ? true : light?.is_on ?? true;
+    const colorHex = isDecorative ? "#ffe8c4" : light?.color_hex || "#ffd6a5";
+    const brightness = isDecorative ? 60 : light?.brightness ?? 80;
     const intensity = isOn ? (brightness / 100) * 8.0 : 0;
 
     return (
@@ -200,9 +201,10 @@ export const SmartDeviceMesh: React.FC<SmartDeviceMeshProps> = React.memo(({
       ? 0.48
       : 0.22;
 
+  const isDecorativeLight = device?.kind === "light" && Boolean(device.decorative);
   const isActive =
     device?.kind === "light"
-      ? device.is_on
+      ? !isDecorativeLight && device.is_on
       : device?.kind === "tv"
       ? device.is_on
       : device?.kind === "speaker"
@@ -238,7 +240,11 @@ export const SmartDeviceMesh: React.FC<SmartDeviceMeshProps> = React.memo(({
           distanceFactor={9}
           zIndexRange={[20, 0]}
         >
-          <div className={`device-icon-marker ${isActive ? "active" : ""}`} title={device.name}>
+          <div
+            className={`device-icon-marker ${isActive ? "active" : ""}`}
+            style={isDecorativeLight ? { opacity: 0.55 } : undefined}
+            title={device.name}
+          >
             <button
               type="button"
               className="marker-main-btn"
@@ -253,7 +259,7 @@ export const SmartDeviceMesh: React.FC<SmartDeviceMeshProps> = React.memo(({
             >
               <span>{iconSymbol}</span>
             </button>
-            {!isBuildMode && (device.kind === "light" || device.kind === "tv") && (
+            {!isBuildMode && !isDecorativeLight && (device.kind === "light" || device.kind === "tv") && (
               <button
                 type="button"
                 className={`marker-power-dot ${isActive ? "on" : ""}`}
@@ -266,7 +272,10 @@ export const SmartDeviceMesh: React.FC<SmartDeviceMeshProps> = React.memo(({
                 ⏻
               </button>
             )}
-            <span className="marker-tooltip">{device.name}</span>
+            <span className="marker-tooltip">
+              {device.name}
+              {isDecorativeLight ? " · no smart" : ""}
+            </span>
           </div>
         </Html>
       )}

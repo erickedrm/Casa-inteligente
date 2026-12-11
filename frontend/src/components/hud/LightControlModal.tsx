@@ -30,6 +30,7 @@ export const LightControlModal: React.FC<{ device: LightDeviceState }> = ({
   const sendDeviceCommand = useHouseStore((s) => s.sendDeviceCommand);
   const optimisticPatchDevice = useHouseStore((s) => s.optimisticPatchDevice);
   const renameDevice = useHouseStore((s) => s.renameDevice);
+  const setDeviceDecorative = useHouseStore((s) => s.setDeviceDecorative);
   const setActiveDeviceModalId = useHouseStore((s) => s.setActiveDeviceModalId);
   const fetchInitialData = useHouseStore((s) => s.fetchInitialData);
 
@@ -200,7 +201,11 @@ export const LightControlModal: React.FC<{ device: LightDeviceState }> = ({
               </div>
             )}
             <span className={`badge-status ${device.paired ? "real" : "sim"}`}>
-              {device.paired ? "GE Cync Conectado" : "Modo Simulación 3D"}
+              {device.decorative
+                ? "Foco normal · no smart"
+                : device.paired
+                ? "GE Cync Conectado"
+                : "Modo Simulación 3D"}
             </span>
           </div>
         </div>
@@ -213,6 +218,23 @@ export const LightControlModal: React.FC<{ device: LightDeviceState }> = ({
         </button>
       </div>
 
+      {device.decorative ? (
+        <div className="modal-block">
+          <span className="block-label">Foco normal (no inteligente)</span>
+          <p className="hint-text">
+            Este foco solo está dibujado en tu cuarto. No se conecta a Cync, no se
+            prende ni se apaga desde la app y no controla nada.
+          </p>
+          <button
+            type="button"
+            className="btn-secondary full-width"
+            onClick={() => void setDeviceDecorative(device.id, false)}
+          >
+            Convertir en foco inteligente (Cync)
+          </button>
+        </div>
+      ) : (
+        <>
       <div className="light-hero-row">
         <button
           type="button"
@@ -405,6 +427,8 @@ export const LightControlModal: React.FC<{ device: LightDeviceState }> = ({
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 };

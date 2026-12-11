@@ -102,10 +102,12 @@ class CreateDeviceRequest(BaseModel):
     name: str
     kind: Literal["light", "tv", "speaker"]
     brand: str = "generic"
+    decorative: bool = False
 
 
 class UpdateDeviceRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=60)
+    name: str | None = Field(default=None, min_length=1, max_length=60)
+    decorative: bool | None = None
 
 
 class TclPairStartRequest(BaseModel):

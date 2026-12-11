@@ -244,6 +244,7 @@ def create_app(
                 name=req.name,
                 kind=req.kind,
                 brand=req.brand,
+                decorative=req.decorative,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -256,7 +257,12 @@ def create_app(
     ) -> dict[str, Any]:
         ws = await manager.get_workspace(user["id"])
         try:
-            return await ws.rename_device(device_id, req.name)
+            state: dict[str, Any] | None = None
+            if req.name is not None:
+                state = await ws.rename_device(device_id, req.name)
+            if req.decorative is not None:
+                state = await ws.set_device_decorative(device_id, req.decorative)
+            return state if state is not None else ws.get_adapter(device_id).get_state()
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:

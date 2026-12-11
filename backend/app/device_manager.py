@@ -216,6 +216,7 @@ class UserWorkspace:
                             entry["kind"] == "light"
                             and donor_cync_sec
                             and "access_token" not in (entry.get("secrets") or {})
+                            and not (entry.get("secrets") or {}).get("decorative")
                         ):
                             merged = {**donor_cync_sec}
                             merged.pop("selected_target_id", None)
@@ -261,18 +262,24 @@ class UserWorkspace:
         return adapter
 
     async def register_device(
-        self, device_id: str, name: str, kind: str, brand: str
+        self,
+        device_id: str,
+        name: str,
+        kind: str,
+        brand: str,
+        decorative: bool = False,
     ) -> dict[str, Any]:
         if device_id in self.adapters:
             raise ValueError(f"El ID '{device_id}' ya existe")
+        secrets: dict[str, Any] = {"decorative": True} if (decorative and kind == "light") else {}
         entry = {
             "device_id": device_id,
             "name": name,
             "kind": kind,
             "brand": brand,
-            "secrets": {},
+            "secrets": secrets,
         }
-        self.storage.upsert_device(self.user_id, device_id, name, kind, brand, {})
+        self.storage.upsert_device(self.user_id, device_id, name, kind, brand, secrets)
         adapter = self._build_adapter(entry)
         self.adapters[device_id] = adapter
         await adapter.connect()
@@ -288,6 +295,14 @@ class UserWorkspace:
         adapter.name = clean_name
         self.storage.rename_device(self.user_id, device_id, clean_name)
         state = adapter.get_state()
+        await self._on_device_state_change(device_id, state)
+        return state
+
+    async def set_device_decorative(self, device_id: str, decorative: bool) -> dict[str, Any]:
+        adapter = self.get_adapter(device_id)
+        if not isinstance(adapter, CyncLightAdapter):
+            raise ValueError("Solo los focos pueden marcarse como no inteligentes")
+        state = await adapter.set_decorative(decorative)
         await self._on_device_state_change(device_id, state)
         return state
 
