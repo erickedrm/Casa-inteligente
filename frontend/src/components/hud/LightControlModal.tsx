@@ -193,6 +193,23 @@ export const LightControlModal: React.FC<{ device: LightDeviceState }> = ({
         </div>
       </div>
 
+      {/* Active Target Selector (always visible when paired with multiple Cync bulbs) */}
+      {device.paired && device.cync_targets && device.cync_targets.length > 0 && (
+        <label className="field-row">
+          <span>Foco físico asignado</span>
+          <select
+            value={device.selected_target_id || ""}
+            onChange={(e) => void handleSelectTarget(e.target.value)}
+          >
+            {device.cync_targets.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
       {/* Cync Account Pairing Section */}
       <div className="pairing-accordion">
         <button
