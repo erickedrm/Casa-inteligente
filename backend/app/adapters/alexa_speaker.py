@@ -100,18 +100,26 @@ class AlexaSpeakerAdapter(DeviceAdapter):
                 if self.tts_webhook_url:
                     try:
                         async with aiohttp.ClientSession() as session:
-                            separator = "&" if "?" in self.tts_webhook_url else "?"
-                            quoted = aiohttp.helpers.quote(text)
                             lower_url = self.tts_webhook_url.lower()
-                            if "api-v3.voicemonkey.io" in lower_url:
-                                param_name = "speech"
-                            elif "api-v2.voicemonkey.io" in lower_url:
-                                param_name = "text"
+                            if "api-v3.voicemonkey.io/catch" in lower_url:
+                                async with session.post(
+                                    self.tts_webhook_url,
+                                    json={"speech": text, "text": text},
+                                    timeout=aiohttp.ClientTimeout(total=8),
+                                ) as resp:
+                                    self.status_message = f"Anuncio enviado a Alexa (HTTP {resp.status})"
                             else:
-                                param_name = "announcement"
-                            url = f"{self.tts_webhook_url}{separator}{param_name}={quoted}"
-                            async with session.get(url, timeout=aiohttp.ClientTimeout(total=8)) as resp:
-                                self.status_message = f"Anuncio enviado a Alexa (HTTP {resp.status})"
+                                separator = "&" if "?" in self.tts_webhook_url else "?"
+                                quoted = aiohttp.helpers.quote(text)
+                                if "api-v3.voicemonkey.io" in lower_url:
+                                    param_name = "speech"
+                                elif "api-v2.voicemonkey.io" in lower_url:
+                                    param_name = "text"
+                                else:
+                                    param_name = "announcement"
+                                url = f"{self.tts_webhook_url}{separator}{param_name}={quoted}"
+                                async with session.get(url, timeout=aiohttp.ClientTimeout(total=8)) as resp:
+                                    self.status_message = f"Anuncio enviado a Alexa (HTTP {resp.status})"
                     except Exception as exc:
                         self.status_message = f"Error enviando anuncio: {exc}"
                 else:
@@ -127,8 +135,16 @@ class AlexaSpeakerAdapter(DeviceAdapter):
                 if webhook_url:
                     try:
                         async with aiohttp.ClientSession() as session:
-                            async with session.get(webhook_url, timeout=aiohttp.ClientTimeout(total=8)) as resp:
-                                self.status_message = f"Rutina '{routine_name}' ejecutada (HTTP {resp.status})"
+                            if "api-v3.voicemonkey.io/catch" in webhook_url.lower():
+                                async with session.post(
+                                    webhook_url,
+                                    json={"routine": routine_name},
+                                    timeout=aiohttp.ClientTimeout(total=8),
+                                ) as resp:
+                                    self.status_message = f"Rutina '{routine_name}' ejecutada (HTTP {resp.status})"
+                            else:
+                                async with session.get(webhook_url, timeout=aiohttp.ClientTimeout(total=8)) as resp:
+                                    self.status_message = f"Rutina '{routine_name}' ejecutada (HTTP {resp.status})"
                     except Exception as exc:
                         self.status_message = f"Error en rutina '{routine_name}': {exc}"
                 else:
